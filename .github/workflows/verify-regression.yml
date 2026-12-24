@@ -1,0 +1,45 @@
+name: Verify regression
+on:
+  push:
+    branches: [verify/enum-string-choices]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8
+        with:
+          ref: 9156abc2e0fa55d5cb10b6d768f62f02d20ada05
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-go@4dc6199c7b1a012772edbd06daecab0f50c9053c
+        with:
+          go-version: stable
+          cache: false
+      - name: Check revision and formatting
+        run: |
+          go version
+          git log -1 --format='%H %an <%ae> %cn <%ce>'
+          test "$(git rev-parse HEAD)" = "9156abc2e0fa55d5cb10b6d768f62f02d20ada05"
+          test "$(git rev-parse HEAD^)" = "dc808f69c689defc56664e54137cfdeec98be92b"
+          test -z "$(gofmt -l internal/validators/enum.go internal/validators/enum_test.go)"
+      - name: Reproduce on the original code with the new test
+        run: |
+          git restore --source=HEAD^ -- internal/validators/enum.go
+          if go test -count=1 -v -run '^TestEnumStringChoices$' ./internal/validators > "$RUNNER_TEMP/before.log" 2>&1; then
+            cat "$RUNNER_TEMP/before.log"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/before.log"
+          grep -F -- '--- FAIL: TestEnumStringChoices' "$RUNNER_TEMP/before.log"
+          git restore -- internal/validators/enum.go
+          git diff --exit-code
+      - name: Verify the fix
+        run: |
+          go test -count=1 -v -run '^TestEnumStringChoices$' ./internal/validators
+          go vet ./internal/validators
+          go vet ./...
+      - name: Run the suite with the race detector
+        run: go test -race -count=1 ./...
