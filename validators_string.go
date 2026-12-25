@@ -68,6 +68,12 @@ func IsFullURL(s string) bool {
 		return false
 	}
 
+	if strings.Contains(s, "%") {
+		if _, err := url.Parse(s); err != nil {
+			return false
+		}
+	}
+
 	// The pattern bounds the port to five digits but not its value, so
 	// ":99999" and ":65536" would pass; reject ports above 65535.
 	authority := s[strings.Index(s, "://")+3:]
