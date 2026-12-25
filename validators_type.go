@@ -16,6 +16,8 @@ import (
 
 // IsUint check, allow: intX, uintX, string
 func IsUint(val any) bool {
+	val = reflectx.IndirectValue(val)
+
 	switch typVal := val.(type) {
 	case int:
 		return typVal >= 0
